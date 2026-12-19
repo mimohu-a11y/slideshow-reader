@@ -1,0 +1,35 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: unzip -o slideshow-reader-native-source.zip
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: native-reader
+        run: xcodegen generate
+      - name: Build (unsigned)
+        working-directory: native-reader
+        run: |
+          xcodebuild -project SlideshowReader.xcodeproj -scheme SlideshowReader \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        working-directory: native-reader
+        run: |
+          mkdir -p Payload
+          cp -R "build/Build/Products/Release-iphoneos/SlideshowReader.app" Payload/
+          zip -qry ../SlideshowReader.ipa Payload
+          ls -lh ../SlideshowReader.ipa
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlideshowReader-ipa
+          path: SlideshowReader.ipa
